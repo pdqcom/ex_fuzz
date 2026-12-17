@@ -2,7 +2,7 @@ defmodule ExFuzz.MixProject do
   use Mix.Project
 
   # NOTE: Build time configuration. Version is patched during build.
-  @version "0.0.0"
+  @version "0.2.2"
 
   @source_url "https://github.com/Snehil-Shah/ex_fuzz"
 
