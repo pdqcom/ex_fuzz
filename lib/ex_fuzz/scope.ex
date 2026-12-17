@@ -10,16 +10,26 @@ defmodule ExFuzz.Scope do
   The instrumentation scope of the fuzz test `test` of `module`.
 
   Modules in `exclude` are never taken, and calls are not followed through them.
+
+  `from` sets where the walk starts: `:project` takes every project module and what the fuzz
+  test calls, `:test` takes only what the fuzz test calls. Both follow calls from there.
   """
-  @spec modules(module(), atom(), [module()]) :: [module()]
-  def modules(module, test, exclude \\ []) do
+  @spec modules(module(), atom(), [module()], :project | :test) :: [module()]
+  def modules(module, test, exclude \\ [], from \\ :project) do
     project = Mix.Project.config()[:app]
     apps = MapSet.delete(MapSet.new([project | Mix.Project.deps_apps()]), :ex_fuzz)
-    project_modules = Application.spec(project, :modules) || []
     excluded = MapSet.new(exclude)
 
+    # NOTE: `:test` misses code reached only through dynamic dispatch (protocols, `apply/3`,
+    # module variables). That code still runs, but gives the fuzzer no coverage feedback.
+    roots =
+      case from do
+        :project -> (Application.spec(project, :modules) || []) ++ called_by_test(module, test)
+        :test -> called_by_test(module, test)
+      end
+
     start =
-      for module <- project_modules ++ called_by_test(module, test),
+      for module <- roots,
           app(module) in apps,
           not MapSet.member?(excluded, module),
           uniq: true,
